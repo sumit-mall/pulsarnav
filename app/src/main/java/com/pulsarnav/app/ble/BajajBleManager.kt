@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalTime
 import java.util.ArrayDeque
 import java.util.UUID
+import com.pulsarnav.buddy.BuddyIntegrationBridge
 
 sealed class BleConnectionState {
     object Disconnected : BleConnectionState()
@@ -1126,6 +1127,7 @@ class BajajBleManager private constructor(private val context: Context) {
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     Log.i(TAG, "Connected to $name (${device.address}), starting BLE handshake...")
                     DebugLogRepository.bleEvent("GATT connected to $name (${device.address})")
+                    BuddyIntegrationBridge.onBikeConnected(context)
                     connectedDeviceName = name
                     connectedDeviceAddress = device.address
                     bleHandler.removeCallbacks(nextAutoConnectRunnable)
@@ -1167,6 +1169,7 @@ class BajajBleManager private constructor(private val context: Context) {
                         DebugLogRepository.bleEvent("GATT disconnected from $name")
                     }
                     endRideSessionIfActive()
+                    BuddyIntegrationBridge.onBikeDisconnected()
                     closeGatt(callDisconnect = false)
                     _connectionState.value = BleConnectionState.Disconnected
 
