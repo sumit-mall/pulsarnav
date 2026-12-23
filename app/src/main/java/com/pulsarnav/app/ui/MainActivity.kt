@@ -52,6 +52,8 @@ import com.pulsarnav.app.maintenance.FuelPromptType
 import com.pulsarnav.app.safety.EmergencySosMessenger
 import com.pulsarnav.app.safety.SosDispatchResult
 import com.pulsarnav.app.maintenance.GloveboxDocumentStatus
+import com.pulsarnav.buddy.BuddyIntegrationBridge
+import com.pulsarnav.buddy.BuddyStatsSheet
 import com.pulsarnav.app.maintenance.GloveboxExpiryEvaluator
 import com.pulsarnav.app.maintenance.MaintenanceMath
 import java.io.File
@@ -1235,6 +1237,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         // TFT Wi-Fi Full-Screen Mirroring Controls (NS400Z / Bajaj TFT)
+        BuddyIntegrationBridge.init(applicationContext)
+        binding.tabCockpit.btnBuddyStats.setOnClickListener {
+            BuddyStatsSheet.show(this)
+        }
+
         binding.tabCockpit.btnConfigureTftWifi.setOnClickListener {
             provideHapticFeedback()
             showTftWifiConfigDialog()
