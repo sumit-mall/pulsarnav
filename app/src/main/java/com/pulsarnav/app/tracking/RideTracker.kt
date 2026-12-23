@@ -11,6 +11,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.pulsarnav.app.data.AppSettings
+import com.pulsarnav.buddy.BuddyIntegrationBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +110,7 @@ class RideTracker private constructor(private val context: Context) {
                 }
                 lastLocation = location
             }
+            BuddyIntegrationBridge.onGpsLocation(location)
         }
 
         @Deprecated("Deprecated in Java")
@@ -142,7 +144,7 @@ class RideTracker private constructor(private val context: Context) {
         }
         try {
             if (hasFine && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, locationListener)
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 2f, locationListener)
             } else if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 5f, locationListener)
             } else {
