@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlin.math.sqrt
 
 enum class BuddyMood {
     HIDDEN,
+    IDLE,
     ANGRY,
     BRACING,
     CALM_ECO
@@ -63,6 +65,9 @@ class RideMoodEngine(context: Context) : SensorEventListener {
 
     @Volatile
     var enabled: Boolean = true
+
+    @Volatile
+    var alwaysOn: Boolean = true
 
     // Low-pass filter state to reject road vibrations and potholes
     private var filteredAccelMag = 0f
@@ -128,6 +133,7 @@ class RideMoodEngine(context: Context) : SensorEventListener {
             BuddyMood.ANGRY -> Triple("FULL SEND!", "+0.42 G", 1.0f)
             BuddyMood.BRACING -> Triple("HARD BRAKE", "-0.48 G", 0.9f)
             BuddyMood.CALM_ECO -> Triple("ECO 40+", "SMOOTH CRUISE", 0.7f)
+            BuddyMood.IDLE -> Triple("READY", "CHILLING", 0.3f)
             BuddyMood.HIDDEN -> Triple("", "", 0f)
         }
         _state.value = _state.value.copy(
@@ -145,12 +151,35 @@ class RideMoodEngine(context: Context) : SensorEventListener {
      */
     fun currentActiveState(nowMs: Long = System.currentTimeMillis()): BuddyDisplayState {
         val current = _state.value
-        if (current.mood != BuddyMood.HIDDEN && nowMs > current.visibleUntilMs) {
+        if (!enabled) {
+            return if (current.mood != BuddyMood.HIDDEN) {
+                current.copy(mood = BuddyMood.HIDDEN, intensity = 0f, label = "", subLabel = "").also { _state.value = it }
+            } else {
+                current
+            }
+        }
+        val isEventMood = current.mood == BuddyMood.ANGRY ||
+            current.mood == BuddyMood.BRACING ||
+            current.mood == BuddyMood.CALM_ECO
+        if (isEventMood && nowMs <= current.visibleUntilMs) {
+            return current
+        }
+        return if (alwaysOn) {
+            val spd = current.currentSpeedKmh.toInt()
+            val idleState = current.copy(
+                mood = BuddyMood.IDLE,
+                label = if (spd >= 3) "CRUISING" else "READY",
+                subLabel = if (spd >= 3) "$spd km/h" else "N250 SS",
+                intensity = 0.25f,
+                visibleUntilMs = Long.MAX_VALUE
+            )
+            _state.value = idleState
+            idleState
+        } else {
             val hidden = current.copy(mood = BuddyMood.HIDDEN, intensity = 0f, label = "", subLabel = "")
             _state.value = hidden
-            return hidden
+            hidden
         }
-        return current
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -205,7 +234,7 @@ class RideMoodEngine(context: Context) : SensorEventListener {
                 _state.value = BuddyDisplayState(
                     mood = BuddyMood.ANGRY,
                     label = "FULL SEND!",
-                    subLabel = String.format("+%.2f G", peakG),
+                    subLabel = String.format(Locale.US, "+%.2f G", peakG),
                     intensity = (peakG / 0.5f).coerceIn(0.5f, 1.0f),
                     triggeredAtMs = nowMs,
                     visibleUntilMs = nowMs + 4500L,
@@ -226,7 +255,7 @@ class RideMoodEngine(context: Context) : SensorEventListener {
                 _state.value = BuddyDisplayState(
                     mood = BuddyMood.BRACING,
                     label = "BRAKING!",
-                    subLabel = String.format("-%.2f G", brakeG),
+                    subLabel = String.format(Locale.US, "-%.2f G", brakeG),
                     intensity = (brakeG / 0.6f).coerceIn(0.5f, 1.0f),
                     triggeredAtMs = nowMs,
                     visibleUntilMs = nowMs + 3000L,

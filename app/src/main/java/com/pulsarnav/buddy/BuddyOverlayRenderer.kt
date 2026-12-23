@@ -90,14 +90,18 @@ class BuddyOverlayRenderer {
         }
         if (state.mood == BuddyMood.HIDDEN) return standaloneDarkMode
 
-        // Smooth slide-in (280ms) and slide-out (280ms) animation progress
-        val elapsedIn = (nowMs - state.triggeredAtMs).coerceAtLeast(0L)
-        val remainingOut = (state.visibleUntilMs - nowMs).coerceAtLeast(0L)
-        val slideProgress = when {
-            elapsedIn < 280L -> easeOutCubic(elapsedIn / 280f)
-            remainingOut < 280L -> easeOutCubic(remainingOut / 280f)
-            else -> 1f
-        }.coerceIn(0f, 1f)
+        // Smooth slide-in/out for pop-up mode; stays anchored when Always-On IDLE is active
+        val slideProgress = if (state.mood == BuddyMood.IDLE || state.visibleUntilMs == Long.MAX_VALUE) {
+            1f
+        } else {
+            val elapsedIn = (nowMs - state.triggeredAtMs).coerceAtLeast(0L)
+            val remainingOut = (state.visibleUntilMs - nowMs).coerceAtLeast(0L)
+            when {
+                elapsedIn < 280L -> easeOutCubic(elapsedIn / 280f)
+                remainingOut < 280L -> easeOutCubic(remainingOut / 280f)
+                else -> 1f
+            }.coerceIn(0f, 1f)
+        }
 
         val targetLeft = safeLeft + cardMargin
         val targetTop = safeBottom - cardHeight - cardMargin
@@ -110,7 +114,11 @@ class BuddyOverlayRenderer {
             BuddyMood.BRACING -> sin(phase * 35f) * 2.5f
             else -> 0f
         }
-        val bobY = if (state.mood == BuddyMood.CALM_ECO) sin(phase * 3.5f) * 3f else 0f
+        val bobY = when (state.mood) {
+            BuddyMood.CALM_ECO -> sin(phase * 3.5f) * 3f
+            BuddyMood.IDLE -> sin(phase * 2.2f) * 2f
+            else -> 0f
+        }
 
         val left = targetLeft + shakeX
         val top = targetTop + slideOffsetY + bobY
@@ -124,6 +132,7 @@ class BuddyOverlayRenderer {
             BuddyMood.ANGRY -> Color.rgb(229, 32, 48)    // Pulsar Wine Red #E52030
             BuddyMood.BRACING -> Color.rgb(245, 158, 11) // Amber #F59E0B
             BuddyMood.CALM_ECO -> Color.rgb(16, 185, 129)// Emerald #10B981
+            BuddyMood.IDLE -> Color.rgb(56, 189, 248)    // Cool Ice Blue #38BDF8
             BuddyMood.HIDDEN -> Color.TRANSPARENT
         }
 
@@ -143,6 +152,7 @@ class BuddyOverlayRenderer {
             BuddyMood.ANGRY -> drawAngryFace(canvas, cx, cy, phase, accentColor)
             BuddyMood.CALM_ECO -> drawCalmEcoFace(canvas, cx, cy, phase, accentColor)
             BuddyMood.BRACING -> drawBracingFace(canvas, cx, cy, phase, accentColor)
+            BuddyMood.IDLE -> drawIdleFace(canvas, cx, cy, phase, accentColor)
             BuddyMood.HIDDEN -> Unit
         }
 
@@ -244,6 +254,43 @@ class BuddyOverlayRenderer {
         accentStrokePaint.color = Color.WHITE
         accentStrokePaint.strokeWidth = 3f
         canvas.drawCircle(cx, cy + 18f, r, accentStrokePaint)
+    }
+
+
+    private fun drawIdleFace(canvas: Canvas, cx: Float, cy: Float, phase: Float, accent: Int) {
+        // Natural blink cycle every ~3.6 seconds + subtle horizontal gaze drift
+        val blinkCycle = phase % 3.6f
+        val isBlinking = blinkCycle in 3.35f..3.52f
+        val gazeX = sin(phase * 0.9f) * 4f
+        val eyeY = cy - 4f
+        val eyeOffsetX = 22f
+
+        if (isBlinking) {
+            accentStrokePaint.color = accent
+            accentStrokePaint.strokeWidth = 4f
+            canvas.drawLine(cx - eyeOffsetX - 9f + gazeX, eyeY, cx - eyeOffsetX + 9f + gazeX, eyeY, accentStrokePaint)
+            canvas.drawLine(cx + eyeOffsetX - 9f + gazeX, eyeY, cx + eyeOffsetX + 9f + gazeX, eyeY, accentStrokePaint)
+        } else {
+            eyePaint.color = accent
+            canvas.drawRoundRect(
+                cx - eyeOffsetX - 9f + gazeX, eyeY - 10f,
+                cx - eyeOffsetX + 9f + gazeX, eyeY + 10f,
+                7f, 7f, eyePaint
+            )
+            canvas.drawRoundRect(
+                cx + eyeOffsetX - 9f + gazeX, eyeY - 10f,
+                cx + eyeOffsetX + 9f + gazeX, eyeY + 10f,
+                7f, 7f, eyePaint
+            )
+        }
+
+        // Calm neutral slight smile
+        mouthPath.reset()
+        mouthPath.moveTo(cx - 10f, cy + 16f)
+        mouthPath.quadTo(cx, cy + 21f, cx + 10f, cy + 16f)
+        accentStrokePaint.color = Color.rgb(220, 226, 236)
+        accentStrokePaint.strokeWidth = 2.8f
+        canvas.drawPath(mouthPath, accentStrokePaint)
     }
 
     private fun drawArcEye(canvas: Canvas, x: Float, y: Float, halfW: Float, archHeight: Float) {
