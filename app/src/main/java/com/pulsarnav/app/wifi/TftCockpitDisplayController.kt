@@ -3,6 +3,7 @@ package com.pulsarnav.app.wifi
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import com.pulsarnav.buddy.BuddyIntegrationBridge
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -538,6 +539,7 @@ class TftCockpitDisplayController(
                 hudRenderer.drawCockpitHudFrame(canvas, w.toFloat(), h.toFloat())
             }
 
+            BuddyIntegrationBridge.renderOverlayIfVisible(canvas)
             val encoded = encodeAdaptiveJpeg(bmp) ?: return
             lastCaptureTimestampMs = SystemClock.elapsedRealtime()
             onEncodedFrameReady(encoded, currentQuality, jpegBuffer.size())
@@ -629,6 +631,7 @@ class TftCockpitDisplayController(
                     hudRenderer.drawCastCompanionCard(dstCanvas, compLeft, compTop, compRight, compBottom)
                 }
 
+                BuddyIntegrationBridge.renderOverlayIfVisible(dstCanvas)
                 val encoded = encodeAdaptiveJpeg(dstBmp) ?: return
                 lastCaptureTimestampMs = now
                 onEncodedFrameReady(encoded, currentQuality, jpegBuffer.size())
